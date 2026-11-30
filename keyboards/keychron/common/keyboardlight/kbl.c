@@ -51,6 +51,9 @@ static uint16_t overlay_timeout; // ms, 0 = inactive
 #endif
 
 static bool slot_key_down = false;
+#ifdef KBL_HAS_PER_KEY
+static bool sets_pending = false; // finger colours are generated once the dynamic keymap is ready
+#endif
 
 // ---------------------------------------------------------------------------------------- storage
 static void save_settings(void) {
@@ -161,7 +164,7 @@ static void defaults(void) {
     save_settings();
     for (uint8_t i = 0; i < KBL_SLOTS; i++) save_slot(i);
 #ifdef KBL_HAS_PER_KEY
-    for (uint8_t s = 1; s <= KBL_EXTRA_SETS; s++) reset_extra_set(s);
+    sets_pending = true;   // keymap_key_to_keycode() is not reliable this early after a reset
 #endif
     uint8_t hdr[4] = {KBL_MAGIC0, KBL_MAGIC1, KBL_EE_VERSION, 0};
     eeprom_update_block(hdr, KBL_EE, 4);
@@ -343,6 +346,12 @@ void kbl_init(void) {
 
 void kbl_task(void) {
     force_leds_off();
+#ifdef KBL_HAS_PER_KEY
+    if (sets_pending && timer_read32() > 2000) {
+        sets_pending = false;
+        for (uint8_t s = 1; s <= KBL_EXTRA_SETS; s++) reset_extra_set(s);
+    }
+#endif
 #ifdef RGB_MATRIX_ENABLE
     if (overlay_active() && timer_elapsed32(overlay_timer) > overlay_timeout) {
         overlay_timeout = 0;
