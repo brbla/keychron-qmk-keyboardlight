@@ -48,6 +48,7 @@ enum kbl_caps {
     KBL_C_RGB       = 1 << 2,
     KBL_C_PER_KEY   = 1 << 3,
     KBL_C_TRAVEL    = 1 << 4,
+    KBL_C_BATTERY   = 1 << 5,
 };
 
 typedef struct __attribute__((packed)) {
@@ -83,6 +84,7 @@ enum kbl_cmd {
     KBL_DEFAULT_SET,     // reset an extra per-key table to the generated finger colours
     KBL_BOOTLOADER,      // jump to the ROM DFU bootloader WITHOUT erasing EEPROM; payload "KBL-DFU"
     KBL_GET_TRAVEL_ROW,  // HE: travel of every key in row p[0], 1/60 mm per unit (analog_matrix_get_travel)
+    KBL_GET_BATTERY,     // percent, voltage mV (LE16), charging, transport (1 USB, 2 BT, 4 2.4 GHz)
 };
 
 // VIA custom channel 0 value ids
@@ -98,6 +100,9 @@ enum kbl_via_value {
 };
 
 void kbl_init(void);
+/* [0xA7, 0xB0, cmd, …]: the same commands inside the Keychron misc group – the 2.4 GHz receiver passes only
+   command ids it knows, so 0xB0 itself never reaches the keyboard that way */
+void kbl_tunnel_rx(uint8_t *data, uint8_t length);
 void kbl_task(void);
 bool process_record_kbl(uint16_t keycode, void *record);
 void kbl_raw_hid_rx(uint8_t *data, uint8_t length);

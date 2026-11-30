@@ -14,6 +14,11 @@
 #include "raw_hid.h"
 #include "keymap_common.h"
 #include "action_layer.h"
+#ifdef LK_WIRELESS_ENABLE
+#    include "battery.h"
+#    include "lpm.h"
+#    include "transport.h"
+#endif
 #ifdef VIA_ENABLE
 #    include "via.h"
 #endif
@@ -428,6 +433,9 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
 #ifdef ANANLOG_MATRIX
                    | KBL_C_TRAVEL
 #endif
+#ifdef LK_WIRELESS_ENABLE
+                   | KBL_C_BATTERY
+#endif
                 ;
 #ifdef KBL_HAS_PER_KEY
             p[4] = KBL_EXTRA_SETS;
@@ -513,6 +521,18 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
                 for (uint8_t c = 0; c < MATRIX_COLS; c++) p[1 + c] = analog_matrix_get_travel(row, c);
         } break;
 #endif
+#ifdef LK_WIRELESS_ENABLE
+        case KBL_GET_BATTERY: {
+            uint16_t mv = battery_get_voltage();
+            p[1]        = battery_get_percentage();
+            p[2]        = mv & 0xFF;
+            p[3]        = mv >> 8;
+#    ifdef BAT_CHARGING_PIN
+            p[4] = usb_power_connected() && gpio_read_pin(BAT_CHARGING_PIN) == BAT_CHARGING_LEVEL;
+#    endif
+            p[5] = get_transport();
+        } break;
+#endif
         case KBL_BOOTLOADER:
             if ((ok = memcmp(&p[0], "KBL-DFU", 7) == 0)) {
                 p[0] = 0;
@@ -526,6 +546,14 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
             return;
     }
     p[0] = ok ? 0 : 1;
+}
+
+void kbl_tunnel_rx(uint8_t *data, uint8_t length) {
+    memmove(data, data + 1, length - 1); // [0xA7, 0xB0, cmd, …] -> [0xB0, cmd, …]
+    data[length - 1] = 0;
+    kbl_raw_hid_rx(data, length - 1);
+    memmove(data + 1, data, length - 1); // answer as [0xA7, 0xB0 (or 0xFF), cmd, status, …]
+    data[0] = 0xA7;
 }
 
 // ---------------------------------------------------------------------------------------- VIA custom channel 0

@@ -228,6 +228,10 @@ bool kc_raw_hid_rx(uint8_t src, uint8_t *data, uint8_t length) {
                     nkro_rx(data, length);
                     break;
 
+                case 0xB0: // KeyBoardLight commands tunnelled for the 2.4 GHz receiver
+                    kbl_tunnel_rx(data, length);
+                    break;
+
                 default:
                     data[0] = 0xFF;
                     data[1] = 0x00;
