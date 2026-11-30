@@ -81,26 +81,29 @@ static void load_set(uint8_t set) {
     current_set = set;
 }
 
-/* Touch-typing finger colours, derived from the base layer so it works on any layout. */
+/* Touch-typing finger colours, derived from the base layer so it works on any layout.
+ * Colours and finger assignment follow the Czech "psaní všemi deseti" chart
+ * (umimeto.org: 1 2 Q A Y = left little finger … 5 6 R T F G V B = left index, …). */
 enum { F_NONE, F_LP, F_LR, F_LM, F_LI, F_RI, F_RM, F_RR, F_RP, F_TH };
-static const uint8_t finger_hue[] = {0, 213, 170, 85, 21, 43, 85, 170, 213, 0};
-static const uint8_t finger_sat[] = {0, 255, 255, 255, 255, 255, 255, 255, 255, 0};
+//                                    -    LP yel LR grn LM red LI teal RI orng RM purp RR pale RP blue thumbs
+static const uint8_t finger_hue[] = {0,   34,    100,   0,     125,    20,     200,    150,    145,    0};
+static const uint8_t finger_sat[] = {0,   255,   255,   255,   255,    255,    170,    110,    255,    0};
+static const uint8_t finger_val[] = {40,  255,   255,   255,   255,    255,    255,    255,    255,    110};
 
 static uint8_t finger_of(uint16_t kc) {
     switch (kc) {
-        case KC_GRV: case KC_1: case KC_Q: case KC_A: case KC_Z: case KC_TAB: case KC_CAPS: case KC_LSFT: case KC_NUBS:
-            return F_LP;
-        case KC_2: case KC_W: case KC_S: case KC_X: return F_LR;
-        case KC_3: case KC_E: case KC_D: case KC_C: return F_LM;
-        case KC_4: case KC_5: case KC_R: case KC_T: case KC_F: case KC_G: case KC_V: case KC_B: return F_LI;
-        case KC_6: case KC_7: case KC_Y: case KC_U: case KC_H: case KC_J: case KC_N: case KC_M: return F_RI;
-        case KC_8: case KC_I: case KC_K: case KC_COMM: return F_RM;
-        case KC_9: case KC_O: case KC_L: case KC_DOT: return F_RR;
-        case KC_0: case KC_MINS: case KC_EQL: case KC_P: case KC_LBRC: case KC_RBRC: case KC_BSLS: case KC_SCLN:
-        case KC_QUOT: case KC_SLSH: case KC_ENT: case KC_BSPC: case KC_RSFT: case KC_NUHS:
+        case KC_1: case KC_2: case KC_Q: case KC_A: case KC_Z: case KC_NUBS: return F_LP;
+        case KC_3: case KC_W: case KC_S: case KC_X: return F_LR;
+        case KC_4: case KC_E: case KC_D: case KC_C: return F_LM;
+        case KC_5: case KC_6: case KC_R: case KC_T: case KC_F: case KC_G: case KC_V: case KC_B: return F_LI;
+        case KC_7: case KC_8: case KC_Y: case KC_U: case KC_H: case KC_J: case KC_N: case KC_M: return F_RI;
+        case KC_9: case KC_I: case KC_K: case KC_COMM: return F_RM;
+        case KC_0: case KC_O: case KC_L: case KC_DOT: return F_RR;
+        case KC_MINS: case KC_EQL: case KC_P: case KC_LBRC: case KC_RBRC: case KC_BSLS: case KC_SCLN: case KC_QUOT:
+        case KC_NUHS: case KC_SLSH:
             return F_RP;
         case KC_SPC: return F_TH;
-        // numpad, right hand: index 1-4-7, middle 2-5-8, ring 3-6-9, pinky operators, thumb 0
+        // numpad, right hand: index 1-4-7, middle 2-5-8, ring 3-6-9, little finger operators, thumb 0
         case KC_NUM: case KC_P7: case KC_P4: case KC_P1: return F_RI;
         case KC_PSLS: case KC_P8: case KC_P5: case KC_P2: return F_RM;
         case KC_PAST: case KC_P9: case KC_P6: case KC_P3: case KC_PDOT: return F_RR;
@@ -118,7 +121,7 @@ static void fill_finger_colors(void) {
             uint8_t led = g_led_config.matrix_co[r][c];
             if (led >= RGB_MATRIX_LED_COUNT) continue;
             uint8_t f = finger_of(keymap_key_to_keycode(layer, (keypos_t){.row = r, .col = c}));
-            per_key_led[led] = (HSV){finger_hue[f], finger_sat[f], f == F_NONE ? 40 : 255};
+            per_key_led[led] = (HSV){finger_hue[f], finger_sat[f], finger_val[f]};
         }
 }
 

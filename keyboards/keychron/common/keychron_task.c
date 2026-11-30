@@ -131,9 +131,9 @@ void keychron_task(void) {
 #endif
 
     keychron_common_task();
-    kbl_task();
 
     keychron_task_kb();
+    kbl_task(); // after the board task, so "LEDs off" also wins over the power-on LED test
 }
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
