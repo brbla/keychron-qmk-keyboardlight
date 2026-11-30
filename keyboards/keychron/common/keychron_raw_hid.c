@@ -78,7 +78,7 @@ void get_support_feature(uint8_t *data) {
 #    ifdef ANANLOG_MATRIX
 void via_raw_hid_send(uint8_t src, uint8_t *data, uint8_t length);
 
-void send_analog_matrix(uint8_t *data, uint8_t length) {
+void send_analog_matrix(uint8_t src, uint8_t *data, uint8_t length) {
     uint8_t offset = data[2];
     uint8_t rows   = 28 / ((MATRIX_COLS + 7) / 8);
     uint8_t i      = 3;
@@ -96,7 +96,7 @@ void send_analog_matrix(uint8_t *data, uint8_t length) {
         data[i++] = value & 0xFF;
     }
 
-    via_raw_hid_send(RAW_HID_SRC_USB, data, length);
+    via_raw_hid_send(src, data, length);
 }
 #    endif
 
@@ -131,8 +131,8 @@ void kc_raw_hid_send(uint8_t src, uint8_t *data, uint8_t len) {
 
 bool kc_raw_hid_rx(uint8_t src, uint8_t *data, uint8_t length) {
 #    if defined(ANANLOG_MATRIX) && defined(VIA_ENABLE)
-    if (src == RAW_HID_SRC_USB && data[0] == id_get_keyboard_value && data[1] == id_switch_matrix_state) {
-        send_analog_matrix(data, length);
+    if (data[0] == id_get_keyboard_value && data[1] == id_switch_matrix_state) {
+        send_analog_matrix(src, data, length);
         return true;
     }
 #    endif
