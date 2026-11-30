@@ -184,14 +184,12 @@ static void apply_slot(uint8_t i) {
     load_set(s->set);
     per_key_rgb_type = s->pk_type;
 #    endif
+    // QMK ignores mode / colour / speed changes while the matrix is disabled: enable first, disable last
+    rgb_matrix_enable();
     rgb_matrix_mode(s->mode);
     rgb_matrix_sethsv(s->h, s->s, s->v);
     rgb_matrix_set_speed(s->speed);
-    if (s->flags & KBL_SLOT_ON) {
-        rgb_matrix_enable();
-    } else {
-        rgb_matrix_disable();
-    }
+    if (!(s->flags & KBL_SLOT_ON)) rgb_matrix_disable();
 #endif
     settings.active_slot = i;
     save_settings();
