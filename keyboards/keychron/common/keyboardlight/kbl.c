@@ -403,6 +403,9 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
 #ifdef KBL_HAS_PER_KEY
                    | KBL_C_PER_KEY
 #endif
+#ifdef ANANLOG_MATRIX
+                   | KBL_C_TRAVEL
+#endif
                 ;
 #ifdef KBL_HAS_PER_KEY
             p[4] = KBL_EXTRA_SETS;
@@ -466,6 +469,14 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
         case KBL_DEFAULT_SET:
             if ((ok = p[0] >= 1 && p[0] <= KBL_EXTRA_SETS)) reset_extra_set(p[0]);
             break;
+#endif
+#ifdef ANANLOG_MATRIX
+        case KBL_GET_TRAVEL_ROW: {
+            extern uint8_t analog_matrix_get_travel(uint8_t row, uint8_t col);
+            uint8_t        row = p[0];
+            if ((ok = row < MATRIX_ROWS && MATRIX_COLS <= length - 3))
+                for (uint8_t c = 0; c < MATRIX_COLS; c++) p[1 + c] = analog_matrix_get_travel(row, c);
+        } break;
 #endif
         case KBL_BOOTLOADER:
             if ((ok = memcmp(&p[0], "KBL-DFU", 7) == 0)) {

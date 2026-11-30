@@ -47,6 +47,7 @@ enum kbl_caps {
     KBL_C_LOCK_LEDS = 1 << 1,
     KBL_C_RGB       = 1 << 2,
     KBL_C_PER_KEY   = 1 << 3,
+    KBL_C_TRAVEL    = 1 << 4,
 };
 
 typedef struct __attribute__((packed)) {
@@ -81,6 +82,7 @@ enum kbl_cmd {
     KBL_OVERLAY_CLEAR,
     KBL_DEFAULT_SET,     // reset an extra per-key table to the generated finger colours
     KBL_BOOTLOADER,      // jump to the ROM DFU bootloader WITHOUT erasing EEPROM; payload "KBL-DFU"
+    KBL_GET_TRAVEL_ROW,  // HE: travel of every key in row p[0], 1/60 mm per unit (analog_matrix_get_travel)
 };
 
 // VIA custom channel 0 value ids
