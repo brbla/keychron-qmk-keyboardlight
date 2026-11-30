@@ -54,7 +54,7 @@ static uint8_t  dim_saved_v, dim_v;
 static void overlay_dim(bool on) {
     if (on && !overlay_dimmed) {
         dim_saved_v           = rgb_matrix_config.hsv.v;
-        dim_v                 = scale8(dim_saved_v, 51); // 20 %
+        dim_v                 = (uint16_t)dim_saved_v * 51 / 255; // 20 %
         rgb_matrix_config.hsv.v = dim_v;
         overlay_dimmed        = true;
     } else if (!on && overlay_dimmed) {
