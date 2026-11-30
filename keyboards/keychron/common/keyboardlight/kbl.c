@@ -47,6 +47,21 @@ static uint8_t  overlay[(RGB_MATRIX_LED_COUNT + 7) / 8];
 static uint8_t  overlay_blink[(RGB_MATRIX_LED_COUNT + 7) / 8];
 static HSV      overlay_hsv[RGB_MATRIX_LED_COUNT];   // each key keeps the colour it was added with
 static uint32_t overlay_timer;
+static bool     overlay_dimmed;    // the rest of the keyboard is dimmed while the highlight is shown
+static uint8_t  dim_saved_v, dim_v;
+
+/* Dim in RAM only (no EEPROM write); restore unless someone changed the brightness meanwhile. */
+static void overlay_dim(bool on) {
+    if (on && !overlay_dimmed) {
+        dim_saved_v           = rgb_matrix_config.hsv.v;
+        dim_v                 = scale8(dim_saved_v, 51); // 20 %
+        rgb_matrix_config.hsv.v = dim_v;
+        overlay_dimmed        = true;
+    } else if (!on && overlay_dimmed) {
+        if (rgb_matrix_config.hsv.v == dim_v) rgb_matrix_config.hsv.v = dim_saved_v;
+        overlay_dimmed = false;
+    }
+}
 static uint16_t overlay_timeout; // ms, 0 = inactive
 #endif
 
@@ -360,6 +375,7 @@ void kbl_task(void) {
     if (overlay_active() && timer_elapsed32(overlay_timer) > overlay_timeout) {
         overlay_timeout = 0;
         memset(overlay, 0, sizeof(overlay));
+        overlay_dim(false);
         redraw_when_off();
     } else if (overlay_active() && !rgb_matrix_is_enabled()) {
         static uint32_t last;
@@ -473,12 +489,14 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
                 uint8_t t       = p[4] ? MIN(p[4], KBL_OVERLAY_MAX_TIMEOUT) : 50;
                 overlay_timeout = t * 100;
                 overlay_timer   = timer_read32();
+                if (p[0] & 4) overlay_dim(true);   // bit2: dim the rest of the keyboard to 20 %
                 redraw_when_off();
             }
         } break;
         case KBL_OVERLAY_CLEAR:
             overlay_timeout = 0;
             memset(overlay, 0, sizeof(overlay));
+            overlay_dim(false);
             redraw_when_off();
             break;
 #endif

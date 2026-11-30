@@ -78,7 +78,7 @@ enum kbl_cmd {
     KBL_CAPTURE_SLOT,
     KBL_ACTIVATE_SLOT,
     KBL_GET_ACTIVE_SLOT,
-    KBL_OVERLAY_SET,
+    KBL_OVERLAY_SET,     // flags: bit0 append, bit1 blink, bit2 dim the rest to 20 % (RAM only)
     KBL_OVERLAY_CLEAR,
     KBL_DEFAULT_SET,     // reset an extra per-key table to the generated finger colours
     KBL_BOOTLOADER,      // jump to the ROM DFU bootloader WITHOUT erasing EEPROM; payload "KBL-DFU"
