@@ -44,8 +44,8 @@ static uint8_t        current_set = 0;
 
 #ifdef RGB_MATRIX_ENABLE
 static uint8_t  overlay[(RGB_MATRIX_LED_COUNT + 7) / 8];
-static HSV      overlay_hsv;
-static uint8_t  overlay_blink;
+static uint8_t  overlay_blink[(RGB_MATRIX_LED_COUNT + 7) / 8];
+static HSV      overlay_hsv[RGB_MATRIX_LED_COUNT];   // each key keeps the colour it was added with
 static uint32_t overlay_timer;
 static uint16_t overlay_timeout; // ms, 0 = inactive
 #endif
@@ -311,9 +311,15 @@ void kbl_indicators(void) {
             }
     }
     if (overlay_active()) {
-        if (overlay_blink && (timer_elapsed32(overlay_timer) / 500) % 2) return;
-        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++)
-            if (overlay[i / 8] & (1 << (i % 8))) set_hsv(i, overlay_hsv);
+        bool off_phase = (timer_elapsed32(overlay_timer) / 500) % 2;
+        for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+            if (!(overlay[i / 8] & (1 << (i % 8)))) continue;
+            if (off_phase && (overlay_blink[i / 8] & (1 << (i % 8)))) {
+                rgb_matrix_set_color(i, 0, 0, 0);
+            } else {
+                set_hsv(i, overlay_hsv[i]);
+            }
+        }
     }
 }
 
@@ -355,7 +361,7 @@ void kbl_task(void) {
         overlay_timeout = 0;
         memset(overlay, 0, sizeof(overlay));
         redraw_when_off();
-    } else if (overlay_active() && overlay_blink && !rgb_matrix_is_enabled()) {
+    } else if (overlay_active() && !rgb_matrix_is_enabled()) {
         static uint32_t last;
         uint32_t        phase = timer_elapsed32(overlay_timer) / 500;
         if (phase != last) {
@@ -446,13 +452,24 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
 #ifdef RGB_MATRIX_ENABLE
         case KBL_OVERLAY_SET: {
             // p[0] = flags (bit0 append, bit1 blink), p[1..3] = h s v, p[4] = timeout x100 ms, p[5] = n, p[6..] = LEDs
+            // keys added by one call share its colour / blink; with "append" earlier keys keep theirs
             uint8_t n = p[5];
             if ((ok = n <= length - 8)) {
-                if (!(p[0] & 1)) memset(overlay, 0, sizeof(overlay));
-                for (uint8_t i = 0; i < n; i++)
-                    if (p[6 + i] < RGB_MATRIX_LED_COUNT) overlay[p[6 + i] / 8] |= 1 << (p[6 + i] % 8);
-                overlay_hsv     = (HSV){p[1], p[2], p[3]};
-                overlay_blink   = p[0] & 2;
+                if (!(p[0] & 1)) {
+                    memset(overlay, 0, sizeof(overlay));
+                    memset(overlay_blink, 0, sizeof(overlay_blink));
+                }
+                for (uint8_t i = 0; i < n; i++) {
+                    uint8_t led = p[6 + i];
+                    if (led >= RGB_MATRIX_LED_COUNT) continue;
+                    overlay[led / 8] |= 1 << (led % 8);
+                    if (p[0] & 2) {
+                        overlay_blink[led / 8] |= 1 << (led % 8);
+                    } else {
+                        overlay_blink[led / 8] &= ~(1 << (led % 8));
+                    }
+                    overlay_hsv[led] = (HSV){p[1], p[2], p[3]};
+                }
                 uint8_t t       = p[4] ? MIN(p[4], KBL_OVERLAY_MAX_TIMEOUT) : 50;
                 overlay_timeout = t * 100;
                 overlay_timer   = timer_read32();
