@@ -17,6 +17,7 @@
 #include QMK_KEYBOARD_H
 #include "keychron_common.h"
 #include "keychron_raw_hid.h"
+#include "keyboardlight/kbl.h"
 #include "backlit_indicator.h"
 #ifdef FACTORY_TEST_ENABLE
 #    include "factory_test.h"
@@ -112,6 +113,7 @@ void keychron_common_init(void) {
 #if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
     wireless_common_init();
 #endif
+    kbl_init();
 }
 
 void gui_toggle(void) {

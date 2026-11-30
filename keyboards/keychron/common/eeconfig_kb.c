@@ -36,4 +36,6 @@ void eeconfig_init_kb_datablock(void) {
     extern void report_rate_reset(void);
     report_rate_reset();
 #endif
+    extern void eeconfig_reset_kbl(void);
+    eeconfig_reset_kbl();
 }

@@ -32,7 +32,7 @@ bool per_key_rgb_solid(effect_params_t *params) {
 
     for (uint8_t i = led_min; i < led_max; i++) {
         hsv     = per_key_led[i];
-        hsv.v   = rgb_matrix_config.hsv.v;
+        hsv.v   = scale8(per_key_led[i].v, rgb_matrix_config.hsv.v); // KeyBoardLight: per-key brightness
         RGB rgb = hsv_to_rgb(hsv);
         rgb_matrix_region_set_color(params->region, i, rgb.r, rgb.g, rgb.b);
     }

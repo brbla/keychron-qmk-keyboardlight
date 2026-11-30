@@ -24,6 +24,7 @@
 #include "usb_main.h"
 #include "color.h"
 #include "backlit_indicator.h"
+#include "keyboardlight/kbl.h"
 #if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
 #    include "transport.h"
 #    include "wireless.h"
@@ -123,6 +124,14 @@ void eeconfig_init_custom_rgb(void) {
     eeprom_read_block(regions, OFFSET_LAYER_FLAGS, sizeof(regions));
     eeprom_read_block(effect_list, OFFSET_EFFECT_LIST, sizeof(effect_list));
     update_mixed_rgb_effect_count();
+}
+
+void kc_per_key_load_default_set(void) {
+    eeprom_read_block(per_key_led, OFFSET_PER_KEY_RGBS, sizeof(per_key_led));
+}
+
+void kc_per_key_save_default_set(void) {
+    eeprom_update_block(per_key_led, OFFSET_PER_KEY_RGBS, sizeof(per_key_led));
 }
 
 void rgb_save_retail_demo(void) {
@@ -283,7 +292,8 @@ bool mixed_rgb_set_effect_list(uint8_t *data) {
 static bool kc_rgb_save(void) {
     eeprom_update_block(&os_ind_cfg, OFFSET_OS_INDICATOR, sizeof(os_ind_cfg));
     eeprom_update_block(&per_key_rgb_type, OFFSET_PER_KEY_RGB_TYPE, sizeof(per_key_rgb_type));
-    eeprom_update_block(per_key_led, OFFSET_PER_KEY_RGBS, RGB_MATRIX_LED_COUNT * sizeof(rgb_led_t));
+    uint8_t *kbl_addr = kbl_per_key_save_addr(); // KeyBoardLight: an extra colour table may be active
+    eeprom_update_block(per_key_led, kbl_addr ? kbl_addr : OFFSET_PER_KEY_RGBS, RGB_MATRIX_LED_COUNT * sizeof(rgb_led_t));
     eeprom_update_block(regions, OFFSET_LAYER_FLAGS, RGB_MATRIX_LED_COUNT);
     eeprom_update_block(effect_list, OFFSET_EFFECT_LIST, sizeof(effect_list));
 
@@ -484,6 +494,7 @@ void os_state_indicate(void) {
 #        endif
     }
 #    endif
+    kbl_indicators();
 }
 
 void rgb_matrix_none_indicators(void) {

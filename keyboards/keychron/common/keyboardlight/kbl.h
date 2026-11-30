@@ -1,0 +1,105 @@
+/* KeyBoardLight extensions for Keychron QMK keyboards
+ * https://github.com/brbla/keyboardlight
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * Features (all off / stock behaviour until enabled from the app or VIA):
+ *   - OS (Win/Mac) indicator LEDs and Caps/Num indicator LEDs can be switched off
+ *   - Caps Lock tints the letter keys + Caps key, Num Lock tints the numpad + Num key
+ *   - lighting slots (e.g. Day / Night / Learning), cycled with Ctrl + "next effect" key
+ *   - temporary key highlight ("overlay") for host notifications, RAM only, auto-expires
+ *
+ * Raw HID command 0xB0 (see docs/keychron-protocol.md in the KeyBoardLight repo) and
+ * VIA custom channel 0 (values below) for usevia.app.
+ */
+
+#pragma once
+
+#define KBL_PROTOCOL_VERSION 1
+
+#ifndef KBL_SLOTS
+#    define KBL_SLOTS 3
+#endif
+#ifndef KBL_EXTRA_SETS          // per-key colour tables besides Keychron's own one
+#    define KBL_EXTRA_SETS 1
+#endif
+#ifndef KBL_OVERLAY_MAX_TIMEOUT // x 100 ms
+#    define KBL_OVERLAY_MAX_TIMEOUT 255
+#endif
+
+#ifndef __ASSEMBLER__ // eeconfig_kb.h (and so this file) also reaches assembler sources via config.h
+#include <stdint.h>
+#include <stdbool.h>
+
+enum kbl_flags {
+    KBL_F_OS_LEDS    = 1 << 0, // 1 = Win/Mac LEDs follow the switch (stock), 0 = always off
+    KBL_F_LOCK_LEDS  = 1 << 1, // 1 = Caps/Num indicator LEDs work (stock), 0 = always off
+    KBL_F_CAPS_TINT  = 1 << 2, // Caps Lock tints letters + Caps key
+    KBL_F_NUM_TINT   = 1 << 3, // Num Lock tints numpad + Num key
+    KBL_F_SLOT_KEY   = 1 << 4, // Ctrl + next-effect key cycles slots
+};
+
+enum kbl_caps {
+    KBL_C_OS_LEDS   = 1 << 0,
+    KBL_C_LOCK_LEDS = 1 << 1,
+    KBL_C_RGB       = 1 << 2,
+    KBL_C_PER_KEY   = 1 << 3,
+};
+
+typedef struct __attribute__((packed)) {
+    uint8_t flags;
+    uint8_t caps_h, caps_s, caps_v;
+    uint8_t num_h, num_s, num_v;
+    uint8_t active_slot; // 0xFF = none applied yet
+} kbl_settings_t;        // 8 bytes
+
+typedef struct __attribute__((packed)) {
+    uint8_t flags;       // bit0 used, bit1 backlight enabled
+    uint8_t mode;        // rgb_matrix mode
+    uint8_t h, s, v;
+    uint8_t speed;
+    uint8_t set;         // per-key colour table: 0 = Keychron's, 1.. = extra
+    uint8_t pk_type;     // Keychron per-key effect type
+} kbl_slot_t;            // 8 bytes
+
+#define KBL_SLOT_USED 0x01
+#define KBL_SLOT_ON 0x02
+
+enum kbl_cmd {
+    KBL_GET_INFO = 0x01,
+    KBL_GET_SETTINGS,
+    KBL_SET_SETTINGS,
+    KBL_GET_SLOT,
+    KBL_SET_SLOT,
+    KBL_CAPTURE_SLOT,
+    KBL_ACTIVATE_SLOT,
+    KBL_GET_ACTIVE_SLOT,
+    KBL_OVERLAY_SET,
+    KBL_OVERLAY_CLEAR,
+    KBL_DEFAULT_SET,     // reset an extra per-key table to the generated finger colours
+    KBL_BOOTLOADER,      // jump to the ROM DFU bootloader WITHOUT erasing EEPROM; payload "KBL-DFU"
+};
+
+// VIA custom channel 0 value ids
+enum kbl_via_value {
+    KBL_V_OS_LEDS = 1,
+    KBL_V_LOCK_LEDS,
+    KBL_V_CAPS_TINT,
+    KBL_V_CAPS_COLOR,
+    KBL_V_NUM_TINT,
+    KBL_V_NUM_COLOR,
+    KBL_V_SLOT,
+    KBL_V_SLOT_KEY,
+};
+
+void kbl_init(void);
+void kbl_task(void);
+bool process_record_kbl(uint16_t keycode, void *record);
+void kbl_raw_hid_rx(uint8_t *data, uint8_t length);
+bool kbl_allow_shutdown(void);     // false while a tint / overlay must stay visible
+void kbl_indicators(void);          // called from os_state_indicate()
+uint8_t *kbl_per_key_save_addr(void); // where Keychron's RGB_SAVE stores per_key_led (NULL = default)
+#endif // __ASSEMBLER__

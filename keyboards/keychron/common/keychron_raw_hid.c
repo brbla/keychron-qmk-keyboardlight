@@ -20,6 +20,7 @@
 #include "raw_hid.h"
 #include "version.h"
 #include "language.h"
+#include "keyboardlight/kbl.h"
 #ifdef FACTORY_TEST_ENABLE
 #    include "factory_test.h"
 #endif
@@ -232,6 +233,10 @@ bool kc_raw_hid_rx(uint8_t src, uint8_t *data, uint8_t length) {
                     data[1] = 0x00;
                     break;
             }
+            break;
+
+        case 0xB0: // KeyBoardLight
+            kbl_raw_hid_rx(data, length);
             break;
 
 #    if defined(KEYCHRON_RGB_ENABLE)

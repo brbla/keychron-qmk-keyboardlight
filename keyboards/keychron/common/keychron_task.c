@@ -19,6 +19,7 @@
 #include "quantum.h"
 #include "keychron_common.h"
 #include "backlit_indicator.h"
+#include "keyboardlight/kbl.h"
 #ifdef FACTORY_TEST_ENABLE
 #    include "factory_test.h"
 #endif
@@ -34,6 +35,7 @@ __attribute__((weak)) bool process_record_keychron_kb(uint16_t keycode, keyrecor
 }
 
 bool process_record_keychron(uint16_t keycode, keyrecord_t *record) {
+    if (!process_record_kbl(keycode, record)) return false;
     if (!process_record_keychron_common(keycode, record)) return false;
 
 #ifdef ANANLOG_MATRIX
@@ -129,6 +131,7 @@ void keychron_task(void) {
 #endif
 
     keychron_common_task();
+    kbl_task();
 
     keychron_task_kb();
 }

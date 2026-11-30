@@ -15,6 +15,11 @@ SRC += \
 
 VPATH += $(KEYCHRON_COMMON_DIR)
 
+# KeyBoardLight extensions (https://github.com/brbla/keyboardlight)
+OPT_DEFS += -DKEYBOARDLIGHT_ENABLE
+SRC += $(KEYCHRON_COMMON_DIR)/keyboardlight/kbl.c
+VPATH += $(KEYCHRON_COMMON_DIR)/keyboardlight
+
 INFO_RULES_MK = $(shell $(QMK_BIN) generate-rules-mk --quiet --escape --keyboard $(KEYBOARD) --output $(INTERMEDIATE_OUTPUT)/src/info_rules.mk)
 include $(INFO_RULES_MK)
 
