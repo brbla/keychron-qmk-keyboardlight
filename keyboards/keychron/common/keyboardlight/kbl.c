@@ -46,6 +46,7 @@ extern void    kc_per_key_save_default_set(void);
 static kbl_settings_t settings;
 static kbl_slot_t     slots[KBL_SLOTS];
 static uint8_t        current_set = 0;
+static uint8_t        yes_led     = 0; // see KBL_SET_YES_KEY
 
 #ifdef RGB_MATRIX_ENABLE
 static uint8_t  overlay[(RGB_MATRIX_LED_COUNT + 7) / 8];
@@ -348,6 +349,60 @@ static void redraw_when_off(void) {
     if (rgb_matrix_is_enabled()) return;
     led_update_kb(host_keyboard_led_state());
 }
+
+/* Terminal question signalled through the host LEDs, which also reach the keyboard over Bluetooth (raw HID does
+   not): Kana = a yes/no question is waiting, Compose = "yes" is A (ano) instead of Y. */
+static uint8_t question_state; // bit0 Kana, bit1 Compose as last handled
+static bool    question_shown;
+
+static void overlay_add(uint8_t led, HSV hsv) {
+    if (led >= RGB_MATRIX_LED_COUNT) return;
+    overlay[led / 8] |= 1 << (led % 8);
+    overlay_blink[led / 8] &= ~(1 << (led % 8));
+    overlay_hsv[led] = hsv;
+}
+
+static void overlay_add_keycode(uint16_t keycode, HSV hsv) {
+    uint8_t layer = get_highest_layer(default_layer_state);
+    for (uint8_t r = 0; r < MATRIX_ROWS; r++)
+        for (uint8_t c = 0; c < MATRIX_COLS; c++)
+            if (keymap_key_to_keycode(layer, (keypos_t){.row = r, .col = c}) == keycode) overlay_add(g_led_config.matrix_co[r][c], hsv);
+}
+
+static void question_update(void) {
+    led_t   l = host_keyboard_led_state();
+    uint8_t q = (l.kana ? 1 : 0) | (l.compose ? 2 : 0);
+    if (q & 1) {
+        overlay_timer   = timer_read32(); // keep it alive while the question is open
+        overlay_timeout = 60000;
+    }
+    if (q == question_state) return;
+    question_state = q;
+    if (q & 1) {
+        const HSV green = {85, 255, 255}, red = {0, 255, 255}, white = {0, 0, 255};
+        memset(overlay, 0, sizeof(overlay));
+        memset(overlay_blink, 0, sizeof(overlay_blink));
+        if (q & 2) {
+            overlay_add_keycode(KC_A, green);
+        } else if (yes_led && yes_led < RGB_MATRIX_LED_COUNT) {
+            overlay_add(yes_led, green);
+        } else {
+            overlay_add_keycode(KC_Y, green);
+        }
+        overlay_add_keycode(KC_N, red);
+        overlay_add_keycode(KC_ENTER, white);
+        overlay_add_keycode(KC_KP_ENTER, white);
+        overlay_dim(true);
+        question_shown = true;
+        redraw_when_off();
+    } else if (question_shown) {
+        question_shown  = false;
+        overlay_timeout = 0;
+        memset(overlay, 0, sizeof(overlay));
+        overlay_dim(false);
+        redraw_when_off();
+    }
+}
 #else
 void kbl_indicators(void) {}
 #endif
@@ -361,6 +416,7 @@ void kbl_init(void) {
     } else {
         eeprom_read_block(&settings, KBL_EE_SETTINGS, sizeof(settings));
         eeprom_read_block(slots, KBL_EE_SLOTS, sizeof(slots));
+        yes_led = hdr[3];
     }
 #ifdef KBL_HAS_PER_KEY
     if (settings.active_slot < KBL_SLOTS && (slots[settings.active_slot].flags & KBL_SLOT_USED))
@@ -377,6 +433,7 @@ void kbl_task(void) {
     }
 #endif
 #ifdef RGB_MATRIX_ENABLE
+    question_update();
     if (overlay_active() && timer_elapsed32(overlay_timer) > overlay_timeout) {
         overlay_timeout = 0;
         memset(overlay, 0, sizeof(overlay));
@@ -435,6 +492,9 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
 #endif
 #ifdef LK_WIRELESS_ENABLE
                    | KBL_C_BATTERY
+#endif
+#ifdef RGB_MATRIX_ENABLE
+                   | KBL_C_LED_QUESTION
 #endif
                 ;
 #ifdef KBL_HAS_PER_KEY
@@ -521,6 +581,13 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
                 for (uint8_t c = 0; c < MATRIX_COLS; c++) p[1 + c] = analog_matrix_get_travel(row, c);
         } break;
 #endif
+        case KBL_SET_YES_KEY:
+            yes_led = p[0];
+            eeprom_update_byte(KBL_EE + 3, yes_led);
+            break;
+        case KBL_GET_YES_KEY:
+            p[1] = yes_led;
+            break;
 #ifdef LK_WIRELESS_ENABLE
         case KBL_GET_BATTERY: {
             uint16_t mv = battery_get_voltage();

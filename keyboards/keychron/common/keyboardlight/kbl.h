@@ -49,6 +49,7 @@ enum kbl_caps {
     KBL_C_PER_KEY   = 1 << 3,
     KBL_C_TRAVEL    = 1 << 4,
     KBL_C_BATTERY   = 1 << 5,
+    KBL_C_LED_QUESTION = 1 << 6, // Kana / Compose host LEDs light the answer keys (works over Bluetooth)
 };
 
 typedef struct __attribute__((packed)) {
@@ -85,6 +86,8 @@ enum kbl_cmd {
     KBL_BOOTLOADER,      // jump to the ROM DFU bootloader WITHOUT erasing EEPROM; payload "KBL-DFU"
     KBL_GET_TRAVEL_ROW,  // HE: travel of every key in row p[0], 1/60 mm per unit (analog_matrix_get_travel)
     KBL_GET_BATTERY,     // percent, voltage mV (LE16), charging, transport (1 USB, 2 BT, 4 2.4 GHz)
+    KBL_SET_YES_KEY,     // LED of the key that types 'y' in the host layout (EEPROM header byte 3, 0 = KC_Y)
+    KBL_GET_YES_KEY,
 };
 
 // VIA custom channel 0 value ids
