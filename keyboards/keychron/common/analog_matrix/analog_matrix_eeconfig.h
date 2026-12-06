@@ -49,9 +49,12 @@
 
 // clang-format on
 #define OFFSET_CALIBRATION 0
-#define OFFSET_CURRENT_PROFILE (OFFSET_CALIBRATION + 1)
-
-#define OFFSET_CALIBRATED_DATA_START (OFFSET_CURRENT_PROFILE)
+/* The current profile index used to be stored at OFFSET_CALIBRATION + 1 – the very byte where the calibration table
+ * starts, so selecting a profile overwrote the low byte of key [0][0]'s zero travel and saving the calibration
+ * overwrote the remembered profile. It now has its own byte at the end of the keyboard data block
+ * (EECONFIG_BASE_HE_CURRENT_PROFILE in eeconfig_kb.h); the calibration table stays where it was, in the emulated as
+ * well as the external EEPROM. */
+#define OFFSET_CALIBRATED_DATA_START (OFFSET_CALIBRATION + 1)
 #define OFFSET_CALIBRATED_DATA_END (OFFSET_CALIBRATED_DATA_START + MATRIX_ROWS * MATRIX_COLS * SIZE_OF_CALIB_VALUE_T)
 
 #define OFFSET_PROFILES_START (OFFSET_CALIBRATED_DATA_END)
@@ -65,7 +68,10 @@
 
 /* Size of analog matrix eeconfig */
 #define EECONFIG_SIZE_ANALOG_MATRIX OFFSET_GAME_CONTROLLER_MODE_END
-/* EE config data version */
-#define EECONFIG_KB_DATA_VERSION KC_ANALOG_MATRIX_VERSION
+/* EE config data version. Was KC_ANALOG_MATRIX_VERSION (0x34340004, also the protocol version reported to the host);
+ * now separate so the stored layout can change without changing the protocol. 0x34340104: current profile index
+ * moved out of the calibration table (see analog_matrix_eeconfig_migrate). */
+#define EECONFIG_KB_DATA_VERSION_V4 0x34340004
+#define EECONFIG_KB_DATA_VERSION 0x34340104
 
 #define EXTERNAL_EEPROM_OFFSET 4
