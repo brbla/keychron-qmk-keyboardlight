@@ -262,9 +262,39 @@ static void apply_led_settings(bool restore) {
     }
 }
 
+#if defined(LED_WIN_PIN) && defined(LED_MAC_PIN) && defined(LED_OS_PIN_ON_STATE)
+// "Brief" Win/Mac LEDs: the board code lights them as usual (power-on test, then the LED of the switch position;
+// dip_switch_update_kb when the switch moves) and we only let them stay on for KBL_OS_LED_BRIEF_MS. The switch is
+// seen through the default layer it selects.
+static uint32_t     os_led_timer;
+static bool         os_led_shown;
+static layer_state_t os_led_layer;
+
+static void os_led_show(void) {
+    os_led_timer = timer_read32();
+    os_led_shown = true;
+}
+
+static bool os_led_brief_on(void) {
+    if (!(settings.flags & KBL_F_OS_LEDS_BRIEF)) return false;
+    if (default_layer_state != os_led_layer) {
+        os_led_layer = default_layer_state;
+        os_led_show();
+    }
+    static bool boot_done;
+    if (!boot_done) { // power-on LED test, then the switch position
+        if (timer_read32() < KBL_POWER_ON_LED_MS + KBL_OS_LED_BRIEF_MS) return true;
+        boot_done = true;
+    }
+    if (os_led_shown && timer_elapsed32(os_led_timer) < KBL_OS_LED_BRIEF_MS) return true;
+    os_led_shown = false;
+    return false;
+}
+#endif
+
 static void force_leds_off(void) {
 #if defined(LED_WIN_PIN) && defined(LED_MAC_PIN) && defined(LED_OS_PIN_ON_STATE)
-    if (!(settings.flags & KBL_F_OS_LEDS)) {
+    if (!(settings.flags & KBL_F_OS_LEDS) && !os_led_brief_on()) {
         gpio_write_pin(LED_WIN_PIN, !LED_OS_PIN_ON_STATE);
         gpio_write_pin(LED_MAC_PIN, !LED_OS_PIN_ON_STATE);
     }
@@ -284,6 +314,12 @@ static void set_flags(uint8_t flags) {
     settings.flags    = flags;
     save_settings();
     apply_led_settings(turned_on & (KBL_F_OS_LEDS | KBL_F_LOCK_LEDS));
+#if defined(LED_WIN_PIN) && defined(LED_MAC_PIN) && defined(LED_OS_PIN_ON_STATE) && defined(DIP_SWITCH_ENABLE)
+    if ((turned_on & KBL_F_OS_LEDS_BRIEF) && !(flags & KBL_F_OS_LEDS)) { // show what the new setting does
+        dip_switch_read(true);
+        os_led_show();
+    }
+#endif
 #ifdef RGB_MATRIX_ENABLE
     led_update_kb(host_keyboard_led_state()); // redraw tint (also when the backlight is off)
 #endif
@@ -476,7 +512,7 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
             p[2] = KBL_SLOTS;
             p[3] = 0
 #if defined(LED_WIN_PIN) && defined(LED_MAC_PIN)
-                   | KBL_C_OS_LEDS
+                   | KBL_C_OS_LEDS | KBL_C_OS_LEDS_BRIEF
 #endif
 #if defined(LED_CAPS_LOCK_PIN) || defined(LED_NUM_LOCK_PIN)
                    | KBL_C_LOCK_LEDS
@@ -588,6 +624,22 @@ void kbl_raw_hid_rx(uint8_t *data, uint8_t length) {
         case KBL_GET_YES_KEY:
             p[1] = yes_led;
             break;
+#ifdef KBL_HAS_PER_KEY
+        case KBL_GET_SET_COLORS:
+        case KBL_SET_SET_COLORS: {
+            extern uint8_t *kc_per_key_default_addr(void);
+            uint8_t set = p[0], start = p[1], n = p[2];
+            if ((ok = set <= KBL_EXTRA_SETS && n <= 9 && start + n <= RGB_MATRIX_LED_COUNT)) {
+                uint8_t *addr = (set ? set_addr(set) : kc_per_key_default_addr()) + start * sizeof(HSV);
+                if (data[1] == KBL_GET_SET_COLORS) {
+                    eeprom_read_block(&p[1], addr, n * sizeof(HSV));
+                } else {
+                    eeprom_update_block(&p[3], addr, n * sizeof(HSV));
+                    if (set == current_set) memcpy(&per_key_led[start], &p[3], n * sizeof(HSV));
+                }
+            }
+        } break;
+#endif
 #ifdef LK_WIRELESS_ENABLE
         case KBL_GET_BATTERY: {
             uint16_t mv = battery_get_voltage();
@@ -632,6 +684,7 @@ static uint8_t flag_bit(uint8_t id) {
         case KBL_V_CAPS_TINT: return KBL_F_CAPS_TINT;
         case KBL_V_NUM_TINT: return KBL_F_NUM_TINT;
         case KBL_V_SLOT_KEY: return KBL_F_SLOT_KEY;
+        case KBL_V_OS_LEDS_BRIEF: return KBL_F_OS_LEDS_BRIEF;
         default: return 0;
     }
 }

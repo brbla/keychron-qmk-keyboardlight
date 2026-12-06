@@ -18,7 +18,7 @@
 
 #pragma once
 
-#define KBL_PROTOCOL_VERSION 1
+#define KBL_PROTOCOL_VERSION 2 // 2: KBL_GET/SET_SET_COLORS
 
 #ifndef KBL_SLOTS
 #    define KBL_SLOTS 3
@@ -40,7 +40,16 @@ enum kbl_flags {
     KBL_F_CAPS_TINT  = 1 << 2, // Caps Lock tints letters + Caps key
     KBL_F_NUM_TINT   = 1 << 3, // Num Lock tints numpad + Num key
     KBL_F_SLOT_KEY   = 1 << 4, // Ctrl + next-effect key cycles slots
+    KBL_F_OS_LEDS_BRIEF = 1 << 5, // with KBL_F_OS_LEDS off: the Win/Mac LED lights for KBL_OS_LED_BRIEF_MS after
+                                  // power-on and after the switch is moved, then goes off (older firmware: always off)
 };
+
+#ifndef KBL_OS_LED_BRIEF_MS
+#    define KBL_OS_LED_BRIEF_MS 3000
+#endif
+#ifndef KBL_POWER_ON_LED_MS
+#    define KBL_POWER_ON_LED_MS 3000 // the boards' POWER_ON_LED_DURATION (all indicator LEDs on after power-on)
+#endif
 
 enum kbl_caps {
     KBL_C_OS_LEDS   = 1 << 0,
@@ -50,6 +59,7 @@ enum kbl_caps {
     KBL_C_TRAVEL    = 1 << 4,
     KBL_C_BATTERY   = 1 << 5,
     KBL_C_LED_QUESTION = 1 << 6, // Kana / Compose host LEDs light the answer keys (works over Bluetooth)
+    KBL_C_OS_LEDS_BRIEF = 1 << 7, // KBL_F_OS_LEDS_BRIEF is supported
 };
 
 typedef struct __attribute__((packed)) {
@@ -88,6 +98,8 @@ enum kbl_cmd {
     KBL_GET_BATTERY,     // percent, voltage mV (LE16), charging, transport (1 USB, 2 BT, 4 2.4 GHz)
     KBL_SET_YES_KEY,     // LED of the key that types 'y' in the host layout (EEPROM header byte 3, 0 = KC_Y)
     KBL_GET_YES_KEY,
+    KBL_GET_SET_COLORS,  // stored per-key colour table p[0] (0 = Keychron's own, 1.. = extra), LEDs p[1]..+p[2] (≤ 9)
+    KBL_SET_SET_COLORS,  // same addressing, HSV triples from p[3]; written to EEPROM (and shown if it is the current one)
 };
 
 // VIA custom channel 0 value ids
@@ -100,6 +112,7 @@ enum kbl_via_value {
     KBL_V_NUM_COLOR,
     KBL_V_SLOT,
     KBL_V_SLOT_KEY,
+    KBL_V_OS_LEDS_BRIEF,
 };
 
 void kbl_init(void);

@@ -130,6 +130,10 @@ void kc_per_key_load_default_set(void) {
     eeprom_read_block(per_key_led, OFFSET_PER_KEY_RGBS, sizeof(per_key_led));
 }
 
+uint8_t *kc_per_key_default_addr(void) {
+    return (uint8_t *)OFFSET_PER_KEY_RGBS;
+}
+
 void kc_per_key_save_default_set(void) {
     eeprom_update_block(per_key_led, OFFSET_PER_KEY_RGBS, sizeof(per_key_led));
 }
