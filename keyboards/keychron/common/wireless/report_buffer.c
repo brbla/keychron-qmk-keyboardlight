@@ -118,12 +118,12 @@ void report_buffer_task(void) {
         bool pending_data = false;
 
         if (retry == 0) {
-            if (report_buffer_dequeue(&kb_rpt) && kb_rpt.type != REPORT_TYPE_NONE) {
-                if (timer_read32() > 2) {
-                    pending_data      = true;
-                    retry             = RETPORT_RETRY_COUNT;
-                    retry_time_buffer = timer_read32();
-                }
+            /* Check the timer before taking the report off the queue: right after boot, a timer wrap or a wake
+               (the timer jumps or restarts) the report used to be dequeued and then dropped. */
+            if (timer_read32() > 2 && report_buffer_dequeue(&kb_rpt) && kb_rpt.type != REPORT_TYPE_NONE) {
+                pending_data      = true;
+                retry             = RETPORT_RETRY_COUNT;
+                retry_time_buffer = timer_read32();
             }
         } else {
             if (timer_elapsed32(retry_time_buffer) > REPORT_BUFFER_RETRY_INTERVAL) {

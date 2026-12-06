@@ -75,6 +75,10 @@ static bool slot_key_down = false;
 #ifdef KBL_HAS_PER_KEY
 static bool sets_pending = false; // finger colours are generated once the dynamic keymap is ready
 #endif
+/* Time since power-on, latched in kbl_task(): timer_read32() is not monotonic (it wraps after 2^32 ms, and on
+ * STM32F401 wireless boards it jumps by ~11.9 h on every wake from low-power mode), so "timer_read32() < X" alone
+ * would reopen a boot window later. */
+static bool after_2s, after_boot_leds;
 
 // ---------------------------------------------------------------------------------------- storage
 static void save_settings(void) {
@@ -281,11 +285,7 @@ static bool os_led_brief_on(void) {
         os_led_layer = default_layer_state;
         os_led_show();
     }
-    static bool boot_done;
-    if (!boot_done) { // power-on LED test, then the switch position
-        if (timer_read32() < KBL_POWER_ON_LED_MS + KBL_OS_LED_BRIEF_MS) return true;
-        boot_done = true;
-    }
+    if (!after_boot_leds) return true; // power-on LED test, then the switch position
     if (os_led_shown && timer_elapsed32(os_led_timer) < KBL_OS_LED_BRIEF_MS) return true;
     os_led_shown = false;
     return false;
@@ -461,9 +461,18 @@ void kbl_init(void) {
 }
 
 void kbl_task(void) {
+    if (!after_boot_leds) {
+        uint32_t t = timer_read32();
+        if (t > 2000) after_2s = true;
+#if defined(LED_WIN_PIN) && defined(LED_MAC_PIN) && defined(LED_OS_PIN_ON_STATE)
+        if (t >= KBL_POWER_ON_LED_MS + KBL_OS_LED_BRIEF_MS) after_boot_leds = true;
+#else
+        after_boot_leds = after_2s;
+#endif
+    }
     force_leds_off();
 #ifdef KBL_HAS_PER_KEY
-    if (sets_pending && timer_read32() > 2000) {
+    if (sets_pending && after_2s) {
         sets_pending = false;
         for (uint8_t s = 1; s <= KBL_EXTRA_SETS; s++) reset_extra_set(s);
     }
